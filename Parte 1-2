@@ -1,0 +1,79 @@
+#include <Arduino.h>
+#include <LiquidCrystal.h>
+
+// ========================================
+// PINES DE LA LCD
+// ========================================
+#define EN 2
+#define RS 15
+#define d0 0
+#define d1 4
+#define d2 5
+#define d3 18
+#define d4 19
+#define d5 21
+#define d6 22
+#define d7 23
+
+// Se crea el objeto lcd con:
+// RS, EN y los ocho pines de datos D0 a D7.
+LiquidCrystal lcd(RS, EN, d0, d1, d2, d3, d4, d5, d6, d7);
+
+// ========================================
+// PINES DE LOS POTENCIOMETROS
+// ========================================
+
+const int POT_ROJO = 39; // GPIO ADC donde está conectada la pata central del pote rojo.
+const int POT_VERDE = 12;
+
+// Variables finales de 8 bits: 0 a 255
+int intensidadRojo = 0;
+int intensidadVerde = 0;
+
+void setup() {
+  Serial.begin(115200);
+  analogReadResolution(12); //Lectura analógica será de 0 a 4095.
+  lcd.begin(16, 2); // Inicializa una LCD de 16 columnas y 2 filas.
+  lcd.clear(); // Borra cualquier dato inicial de la pantalla.
+}
+
+void loop() {
+  int lecturaRojo = analogRead(POT_ROJO);
+  int lecturaVerde = analogRead(POT_VERDE);
+
+  intensidadRojo = map(lecturaRojo, 0, 4095, 0, 255); // Convierte la lectura a 8 bits 
+  intensidadVerde = map(lecturaVerde, 0, 4095, 0, 255);
+
+  // Elimina pequeños valores causados por ruido del ADC.
+  if (intensidadRojo < 12) {
+    intensidadRojo = 0;
+  }
+
+  if (intensidadVerde < 12) {
+    intensidadVerde = 0;
+  }
+
+  // Mostrar datos en Monitor Serial
+  Serial.print("Intensidad rojo: ");
+  Serial.print(intensidadRojo);
+
+  Serial.print(" | Intensidad verde: ");
+  Serial.println(intensidadVerde);
+
+  // Muestra rojo en primera fila de la LCD
+  lcd.setCursor(0, 0);
+
+  lcd.print("Rojo: ");
+  lcd.print(intensidadRojo);
+  lcd.print("   "); // Espacios para borrar restos del valor anterior.
+
+  // Muestra verde en segunda fila de la LCD
+  lcd.setCursor(0, 1);
+
+  lcd.print("Verde: ");
+  lcd.print(intensidadVerde);
+  lcd.print("   ");
+
+  delay(300);
+  // Espera antes de actualizar las lecturas.
+}
