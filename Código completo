@@ -1,0 +1,159 @@
+#include <Arduino.h>
+#include <LiquidCrystal.h>
+
+// ========================================
+// PINES DE LA LCD
+// ========================================
+#define EN 2
+#define RS 15
+#define d0 0
+#define d1 4
+#define d2 5
+#define d3 18
+#define d4 19
+#define d5 21
+#define d6 22
+#define d7 23
+
+LiquidCrystal lcd(RS, EN, d0, d1, d2, d3, d4, d5, d6, d7);
+
+// ========================================
+// PINES CONSTANTES
+// ========================================
+const int POT_ROJO = 39;
+const int POT_VERDE = 34;
+const int LED_ROJO = 14;
+const int LED_VERDE = 27;
+const int LED_AZUL = 26;
+
+// ========================================
+// CONFIGURACIÓN PWM
+// ========================================
+const int CANAL_ROJO = 0;
+const int CANAL_VERDE = 1;
+const int CANAL_AZUL = 2;
+
+const int FRECUENCIA_PWM = 5000;
+const int RESOLUCION_PWM = 8;
+
+// Variables de intensidad de 0 a 255
+int intensidadRojo = 0;
+int intensidadVerde = 0;
+int intensidadAzul = 0;
+
+// Contador de 8 bits para el color azul
+uint8_t contadorAzul = 0;
+
+void setup()
+{
+    Serial.begin(115200);
+
+    // Lectura analógica de 0 a 4095
+    analogReadResolution(12);
+
+    // Inicialización de la LCD
+    lcd.begin(16, 2);
+    lcd.clear();
+
+    // Muestra los nombres en la primera fila
+    lcd.setCursor(0, 0);
+    lcd.print("Rojo Verde Azul");
+
+    // Configuración de los canales PWM
+    ledcSetup(CANAL_ROJO, FRECUENCIA_PWM, RESOLUCION_PWM);
+    ledcSetup(CANAL_VERDE, FRECUENCIA_PWM, RESOLUCION_PWM);
+    ledcSetup(CANAL_AZUL, FRECUENCIA_PWM, RESOLUCION_PWM);
+
+    // Asignación de los pines a los canales PWM
+    ledcAttachPin(LED_ROJO, CANAL_ROJO);
+    ledcAttachPin(LED_VERDE, CANAL_VERDE);
+    ledcAttachPin(LED_AZUL, CANAL_AZUL);
+
+    Serial.println("Sistema de control RGB iniciado.");
+    Serial.println("Envia '+' para aumentar azul.");
+    Serial.println("Envia '-' para disminuir azul.");
+}
+
+void loop()
+{
+    // ========================================
+    // LECTURA DE LOS POTENCIOMETROS
+    // ========================================
+    int lecturaRojo = analogRead(POT_ROJO);
+    int lecturaVerde = analogRead(POT_VERDE);
+
+    // Convertir las lecturas de 0-4095 a 0-255
+    intensidadRojo = map(lecturaRojo, 0, 4095, 0, 255);
+    intensidadVerde = map(lecturaVerde, 0, 4095, 0, 255);
+
+    // ========================================
+    // LECTURA DE DATOS MEDIANTE UART
+    // ========================================
+    if (Serial.available() > 0)
+    {
+        char comando = Serial.read();
+        if (comando == '+')
+        {
+            if (contadorAzul < 255)
+            {
+                contadorAzul++;
+            }
+        }
+        else if (comando == '-')
+        {
+            if (contadorAzul > 0)
+            {
+                contadorAzul--;
+            }
+        }
+    }
+
+    intensidadAzul = contadorAzul;
+
+    // ========================================
+    // GENERACIÓN DE SEÑALES PWM
+    // ========================================
+    ledcWrite(CANAL_ROJO, intensidadRojo);
+    ledcWrite(CANAL_VERDE, intensidadVerde);
+    ledcWrite(CANAL_AZUL, intensidadAzul);
+
+    // ========================================
+    // ENVÍO DE DATOS MEDIANTE UART
+    // ========================================
+    Serial.print("Intensidad rojo: ");
+    Serial.print(intensidadRojo);
+
+    Serial.print(" | Intensidad verde: ");
+    Serial.print(intensidadVerde);
+
+    Serial.print(" | Intensidad azul: ");
+    Serial.println(intensidadAzul);
+
+    // ========================================
+    // DESPLIEGUE DE INFORMACIÓN EN LCD
+    // ========================================
+
+    // Borra el espacio del valor rojo
+    lcd.setCursor(0, 1);
+    lcd.print("   ");
+    lcd.setCursor(0, 1);
+    lcd.print(intensidadRojo);
+
+    // Borra el espacio del valor verde
+    lcd.setCursor(5, 1);
+    lcd.print("   ");
+
+    // Mostrar verde debajo de "Verde"
+    lcd.setCursor(5, 1);
+    lcd.print(intensidadVerde);
+
+    // Borra el espacio del valor azul
+    lcd.setCursor(11, 1);
+    lcd.print("   ");
+
+    // Mostrar azul debajo de "Azul"
+    lcd.setCursor(11, 1);
+    lcd.print(intensidadAzul);
+
+    delay(300);
+}
